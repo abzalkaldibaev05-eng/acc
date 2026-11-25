@@ -87,7 +87,7 @@
       <div class="sidebar-footer">
         <button class="pro-card" id="proCard" type="button">
           <div class="sparkle">✦</div>
-          <div><b>Pro versiya</b><span>Imkoniyatlarni ochish</span></div>
+          <div><b>Tariflar</b><span>Rejani tanlash</span></div>
           <svg class="pro-arrow" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>
         </button>
       </div>
@@ -98,8 +98,11 @@
         <div>
           <p class="eyebrow">YANGI REZYUME</p>
           <h1>Rezyume yaratish</h1>
+          <p class="topbar-subtitle">Professional CV’ingizni bir necha daqiqada tayyorlang</p>
         </div>
         <div class="top-actions">
+          <button class="header-action" id="plansBtn" type="button">Tariflar</button>
+          <button class="header-action" id="accountBtn" type="button">Kirish</button>
           <span class="save-status" id="saveStatus">
             <span></span>
             Avto-saqlandi
@@ -128,6 +131,10 @@
               <h2>Shaxsiy ma'lumotlar</h2>
               <p>Rezyumeingiz uchun asosiy ma'lumotlarni kiriting</p>
             </div>
+          </div>
+          <div class="form-progress" aria-live="polite">
+            <div class="progress-copy"><span>Yaratish jarayoni</span><b id="progressLabel">1 / 7 bo‘lim</b></div>
+            <div class="progress-track"><span id="progressFill"></span></div>
           </div>
 
           <form id="resumeForm">
@@ -244,11 +251,11 @@
           <div class="preview-toolbar">
             <div>
               <span class="status-dot"></span>
-              <b>Rezyume ko‘rinishi</b>
+              <span><b>Rezyume ko‘rinishi</b><small>Har bir o‘zgarish darhol aks etadi</small></span>
             </div>
-            <button class="print-button" id="printBtn" type="button">
+            <button class="print-button" id="printBtn" type="button" title="Rezyumeni PDF sifatida saqlash">
               <svg viewBox="0 0 24 24"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v7H6z"/></svg>
-              Chop etish
+              PDF yuklab olish
             </button>
           </div>
 
@@ -323,12 +330,53 @@
     </main>
   </div>
   <div class="pro-modal" id="proModal" role="dialog" aria-modal="true" aria-labelledby="proTitle">
-    <div class="pro-modal-card">
+    <div class="pro-modal-card plans-modal">
       <button class="modal-close" id="modalClose" type="button" aria-label="Yopish">×</button>
-      <div class="modal-badge">PRO</div>
-      <h2 id="proTitle">Pro versiya tez kunda</h2>
-      <p>Premium shablonlar, cheksiz AI yaratish va rivojlangan eksport imkoniyatlari uchun tayyormiz.</p>
-      <button class="modal-button" id="notifyBtn" type="button">Yangilikdan xabardor qilish</button>
+      <div class="modal-badge">CV</div>
+      <h2 id="proTitle">Tarifni tanlang</h2>
+      <p>Quyidagi narxlar namuna. Hozircha to‘lov va tarif cheklovlari ulanmagan.</p>
+      <div class="plan-grid">
+        <article class="plan-card" data-plan-card="normal">
+          <h3>Normal</h3>
+          <p class="plan-price">Bepul</p>
+          <p>Rezyume tuzish va PDF formatida saqlash.</p>
+          <button class="modal-button plan-select" type="button" data-plan="normal">Tanlash</button>
+        </article>
+        <article class="plan-card" data-plan-card="standard">
+          <h3>Standard</h3>
+          <p class="plan-price">19 000 so‘m <small>/ oy</small></p>
+          <p>Motivatsion xat va suhbat savollari bilan kengaytirilgan reja.</p>
+          <button class="modal-button plan-select" type="button" data-plan="standard">Tanlash</button>
+        </article>
+        <article class="plan-card" data-plan-card="premium">
+          <h3>Premium</h3>
+          <p class="plan-price">39 000 so‘m <small>/ oy</small></p>
+          <p>Barcha imkoniyatlar va qo‘shimcha shablonlar uchun namuna reja.</p>
+          <button class="modal-button plan-select" type="button" data-plan="premium">Tanlash</button>
+        </article>
+      </div>
+      <p class="plan-status" id="planStatus" aria-live="polite"></p>
+    </div>
+  </div>
+  <div class="pro-modal" id="loginModal" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
+    <div class="pro-modal-card login-modal-card">
+      <button class="modal-close" id="loginModalClose" type="button" aria-label="Yopish">×</button>
+      <div class="modal-badge">AI</div>
+      <h2 id="loginTitle">Hisobga kirish</h2>
+      <p>Demo rejim: bu haqiqiy autentifikatsiya emas. Parol saqlanmaydi.</p>
+      <form class="login-form" id="loginForm">
+        <label>Email
+          <input id="loginEmail" type="email" autocomplete="email" required placeholder="name@example.com">
+        </label>
+        <label>Parol
+          <input id="loginPassword" type="password" autocomplete="current-password" required>
+        </label>
+        <button class="modal-button" type="submit">Demo hisobga kirish</button>
+      </form>
+      <div id="signedInView" hidden>
+        <p id="signedInEmail"></p>
+        <button class="modal-button" id="logoutBtn" type="button">Chiqish</button>
+      </div>
     </div>
   </div>
   <script src="script.js"></script>
