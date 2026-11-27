@@ -6,6 +6,8 @@ const email = document.getElementById("email");
 const address = document.getElementById("address");
 const experience = document.getElementById("experience");
 const skills = document.getElementById("skills");
+const profilePhotoInput = document.getElementById("profilePhotoInput");
+let profilePhoto = localStorage.getItem("resumeProfilePhoto") || "";
 let currentLang = "uz";
 
 const translations = {
@@ -287,6 +289,8 @@ function applyLanguage() {
   setDirectText(document.querySelector(".pro-card b"), t.plans);
   setDirectText(document.querySelector(".pro-card span"), currentLang === "uz" ? "Rejani tanlash" : "Choose a plan");
   document.getElementById("plansBtn").textContent = t.plans;
+  document.getElementById("avatar").title = currentLang === "uz" ? "Profil rasmini qo‘shish" : "Add a profile photo";
+  document.getElementById("avatar").setAttribute("aria-label", document.getElementById("avatar").title);
   document.querySelector(".save-status").setAttribute("aria-label", t.saved);
   setDirectText(saveStatus, saveStatus.classList.contains("saving") ? t.saving : t.saved);
   document.querySelector(".language-toggle").setAttribute("aria-label", t.language);
@@ -378,7 +382,12 @@ function updatePreview() {
   document.getElementById("previewJob").textContent = position.value.trim() || t.fields.position[0];
 
   const words = name.trim().split(/\s+/).filter(Boolean);
-  document.getElementById("avatar").textContent = words.length ? words.map(word => word[0]).slice(0, 2).join("").toUpperCase() : "AR";
+  document.getElementById("avatarInitials").textContent = words.length ? words.map(word => word[0]).slice(0, 2).join("").toUpperCase() : "AR";
+  const avatarImage = document.getElementById("avatarImage");
+  avatarImage.hidden = !profilePhoto;
+  if (profilePhoto) avatarImage.src = profilePhoto;
+  else avatarImage.removeAttribute("src");
+  document.getElementById("avatarInitials").hidden = Boolean(profilePhoto);
 
   const skillList = skills.value.split(",").map(item => item.trim()).filter(Boolean);
   document.getElementById("previewSkills").innerHTML = skillList.length
@@ -425,6 +434,68 @@ function saveForm() {
 
 restoreForm();
 form.addEventListener("input", saveForm);
+
+document.getElementById("avatar").addEventListener("click", () => profilePhotoInput.click());
+profilePhotoInput.addEventListener("change", () => {
+  const file = profilePhotoInput.files[0];
+  profilePhotoInput.value = "";
+  if (!file) return;
+
+  const errorMessage = currentLang === "uz"
+    ? "Rasmni yuklab bo‘lmadi. Boshqa rasm tanlab ko‘ring."
+    : "The image could not be uploaded. Please try another image.";
+  if (!file.type.startsWith("image/") || file.size > 8 * 1024 * 1024) {
+    window.alert(currentLang === "uz"
+      ? "8 MB gacha bo‘lgan rasm faylini tanlang."
+      : "Choose an image file smaller than 8 MB.");
+    return;
+  }
+
+  const reader = new FileReader();
+  reader.onerror = () => window.alert(errorMessage);
+  reader.onload = () => {
+    const image = new Image();
+    image.onerror = () => window.alert(errorMessage);
+    image.onload = () => {
+      if (!image.naturalWidth || !image.naturalHeight) {
+        window.alert(errorMessage);
+        return;
+      }
+      const size = 320;
+      const cropSize = Math.min(image.naturalWidth, image.naturalHeight);
+      const canvas = document.createElement("canvas");
+      canvas.width = size;
+      canvas.height = size;
+      const context = canvas.getContext("2d");
+      if (!context) {
+        window.alert(errorMessage);
+        return;
+      }
+
+      context.drawImage(
+        image,
+        (image.naturalWidth - cropSize) / 2,
+        (image.naturalHeight - cropSize) / 2,
+        cropSize,
+        cropSize,
+        0,
+        0,
+        size,
+        size
+      );
+      try {
+        const nextPhoto = canvas.toDataURL("image/jpeg", 0.84);
+        localStorage.setItem("resumeProfilePhoto", nextPhoto);
+        profilePhoto = nextPhoto;
+        updatePreview();
+      } catch (_) {
+        window.alert(errorMessage);
+      }
+    };
+    image.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+});
 
 [fullName, position, phone, email, address, experience, skills].forEach(input => {
   input.addEventListener("input", updatePreview);
@@ -542,6 +613,8 @@ document.getElementById("printBtn").addEventListener("click", () => window.print
 document.getElementById("resetBtn").addEventListener("click", () => {
   form.reset();
   localStorage.removeItem("resumeDraft");
+  localStorage.removeItem("resumeProfilePhoto");
+  profilePhoto = "";
   translateTemplateFields();
   updatePreview();
   updateExperiencePreview();
@@ -650,3 +723,27 @@ document.querySelectorAll(".lang").forEach(button => {
   button.classList.toggle("active", button.dataset.lang === currentLang);
 });
 applyLanguage();
+
+function updateSitePage() {
+  const isResumePage = window.location.hash === "#builder";
+  const wasResumePage = document.body.classList.contains("resume-page");
+  document.body.classList.toggle("resume-page", isResumePage);
+
+  document.querySelectorAll(".site-nav a").forEach(link => {
+    link.classList.toggle("active", link.hash === window.location.hash || (!window.location.hash && link.hash === "#home"));
+  });
+
+  if (isResumePage !== wasResumePage) window.scrollTo(0, 0);
+}
+
+document.querySelectorAll("[data-open-resume]").forEach(button => {
+  button.addEventListener("click", () => {
+    window.location.hash = "builder";
+  });
+});
+document.getElementById("homeAccountBtn").addEventListener("click", () => {
+  updateAccount();
+  loginModal.classList.add("open");
+});
+window.addEventListener("hashchange", updateSitePage);
+updateSitePage();
