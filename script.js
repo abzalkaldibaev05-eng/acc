@@ -19,6 +19,7 @@ const translations = {
     subtitle: "Professional CV’ingizni bir necha daqiqada tayyorlang",
     plans: "Tariflar",
     login: "Kirish",
+    backHome: "← Bosh sahifa",
     account: "Hisob",
     saved: "Avto-saqlandi",
     saving: "Saqlanmoqda...",
@@ -99,7 +100,9 @@ const translations = {
     loginTitle: "Hisobga kirish",
     demoNotice: "Demo rejim: bu haqiqiy autentifikatsiya emas. Parol saqlanmaydi.",
     demoLogin: "Demo hisobga kirish",
-    logout: "Chiqish"
+    logout: "Chiqish",
+    loginSuccess: "Hisobga muvaffaqiyatli kirdingiz.",
+    loginPasswordError: "Parol kamida 4 belgidan iborat bo‘lishi kerak."
   },
   en: {
     pageTitle: "Create a Resume",
@@ -109,6 +112,7 @@ const translations = {
     subtitle: "Build a polished CV in just a few minutes",
     plans: "Plans",
     login: "Sign in",
+    backHome: "← Home",
     account: "Account",
     saved: "Saved automatically",
     saving: "Saving...",
@@ -189,7 +193,9 @@ const translations = {
     loginTitle: "Sign in",
     demoNotice: "Demo mode: this is not real authentication. Your password is not saved.",
     demoLogin: "Sign in to demo account",
-    logout: "Sign out"
+    logout: "Sign out",
+    loginSuccess: "You signed in successfully.",
+    loginPasswordError: "Your password must be at least 4 characters."
   }
 };
 
@@ -240,11 +246,32 @@ function updateSectionHeading(sectionName) {
 }
 
 function updateExperiencePreview() {
-  document.getElementById("previewJob").textContent = experiencePosition.value.trim() || position.value.trim();
-  document.querySelector(".company").textContent = company.value.trim();
-  document.querySelector(".job-title span").textContent = jobPeriod.value.trim();
-  document.querySelector(".education b").textContent = degree.value.trim();
-  document.querySelector(".education span").textContent = school.value.trim();
+  const preview = document.getElementById("previewExperience");
+  const entries = [...document.querySelectorAll("[data-experience-entry]")];
+  const fallbackPosition = position ? position.value.trim() : "";
+
+  preview.innerHTML = entries.map((entry, index) => {
+    const job = entry.querySelector("[data-position]").value.trim() || fallbackPosition;
+    const companyName = entry.querySelector("[data-company]").value.trim();
+    const period = entry.querySelector("[data-period]").value.trim();
+    const description = entry.querySelector("[data-description]").value.trim();
+    const descriptionLines = description
+      ? description.split(/\n|[.;]/).map(line => line.trim()).filter(Boolean).slice(0, 4)
+      : [];
+
+    return `<div class="timeline-entry">
+      <div class="timeline-content">
+        <div class="job-title"><b>${escapeHtml(job || "")}</b><span>${escapeHtml(period)}</span></div>
+        <p class="company">${escapeHtml(companyName)}</p>
+        ${descriptionLines.length ? `<ul>${descriptionLines.map(line => `<li>${escapeHtml(line)}</li>`).join("")}</ul>` : ""}
+      </div>
+    </div>`;
+  }).join("");
+
+  document.querySelector(".education b").textContent = document.getElementById("degree").value.trim();
+  document.querySelector(".education span").textContent = document.getElementById("school").value.trim();
+  const educationStart = document.getElementById("educationStart");
+  const educationEnd = document.getElementById("educationEnd");
   document.querySelector(".education small").textContent =
     `${educationStart.value.trim()} — ${educationEnd.value.trim()}`.replace(/^ — $/, "");
 }
@@ -281,11 +308,18 @@ function applyLanguage() {
   const t = translations[currentLang];
   document.documentElement.lang = currentLang;
   document.title = `ResumeAI - ${t.pageTitle}`;
+  document.querySelector(".ai-launcher-text b").textContent = "AI yordamchi";
+  document.querySelector(".ai-launcher-text small").textContent = "Rezyumeni yaxshilang";
+  document.getElementById("aiChatTitle").textContent = "ResumeAI yordamchi";
+  document.getElementById("aiStatus").textContent = "Onlayn";
+  document.getElementById("aiInput").placeholder = "Savolingizni yozing...";
+  document.getElementById("aiLauncher").setAttribute("aria-label", "AI yordamchini ochish");
   document.querySelector(".steps").setAttribute("aria-label", t.navLabel);
   document.getElementById("resumeLoader").setAttribute("aria-label", currentLang === "uz" ? "Rezyume tayyorlanmoqda" : "Preparing your resume");
   document.querySelector(".eyebrow").textContent = t.eyebrow;
   document.querySelector(".topbar h1").textContent = t.pageHeading;
   document.querySelector(".topbar-subtitle").textContent = t.subtitle;
+  document.getElementById("backHomeBtn").textContent = t.backHome;
   setDirectText(document.querySelector(".pro-card b"), t.plans);
   setDirectText(document.querySelector(".pro-card span"), currentLang === "uz" ? "Rejani tanlash" : "Choose a plan");
   document.getElementById("plansBtn").textContent = t.plans;
@@ -364,6 +398,12 @@ function applyLanguage() {
   document.querySelector("#loginForm button").textContent = t.demoLogin;
   document.getElementById("logoutBtn").textContent = t.logout;
   updateAccount();
+  document.getElementById("addExperienceBtn").textContent = currentLang === "uz"
+    ? "+ Ish joyi qo‘shish"
+    : "+ Add work experience";
+  document.querySelectorAll(".experience-remove").forEach(button => {
+    button.textContent = currentLang === "uz" ? "Olib tashlash" : "Remove";
+  });
 
   if (coverLetter.value) generateCoverLetter();
   updatePreview();
@@ -379,7 +419,6 @@ function updatePreview() {
   document.getElementById("previewEmail").textContent = email.value.trim() || "-";
   document.getElementById("previewAddress").textContent = address.value.trim() || "-";
   document.getElementById("previewSummary").textContent = experience.value.trim() || (currentLang === "uz" ? "Kasbiy tajriba haqida ma’lumot kiriting." : "Enter your professional experience.");
-  document.getElementById("previewJob").textContent = position.value.trim() || t.fields.position[0];
 
   const words = name.trim().split(/\s+/).filter(Boolean);
   document.getElementById("avatarInitials").textContent = words.length ? words.map(word => word[0]).slice(0, 2).join("").toUpperCase() : "AR";
@@ -408,9 +447,11 @@ function restoreForm() {
     const saved = JSON.parse(localStorage.getItem("resumeDraft"));
     if (!saved) return;
     Object.entries(saved).forEach(([id, value]) => {
+      if (id === "resumeExperiences") return;
       const field = document.getElementById(id);
       if (field) field.value = value;
     });
+    if (Array.isArray(saved.resumeExperiences)) restoreExperienceEntries(saved.resumeExperiences);
   } catch (_) {}
   updatePreview();
 }
@@ -426,6 +467,7 @@ function saveForm() {
     form.querySelectorAll("input[id], textarea[id]").forEach(field => {
       draft[field.id] = field.value;
     });
+    draft.resumeExperiences = getExperienceEntries();
     localStorage.setItem("resumeDraft", JSON.stringify(draft));
     saveStatus.classList.remove("saving");
     saveStatus.lastChild.textContent = ` ${translations[currentLang].saved}`;
@@ -526,6 +568,88 @@ const educationEnd = document.getElementById("educationEnd");
   input.addEventListener("input", updateExperiencePreview);
 });
 
+const experienceEntries = document.getElementById("experienceEntries");
+
+function getExperienceEntries() {
+  return [...document.querySelectorAll("[data-experience-entry]")].map(entry => ({
+    position: entry.querySelector("[data-position]").value,
+    company: entry.querySelector("[data-company]").value,
+    period: entry.querySelector("[data-period]").value,
+    description: entry.querySelector("[data-description]").value
+  }));
+}
+
+function bindExperienceEntry(entry) {
+  entry.querySelectorAll("input, textarea").forEach(input => {
+    input.addEventListener("input", () => {
+      updateExperiencePreview();
+      saveForm();
+    });
+  });
+  const removeButton = entry.querySelector(".experience-remove");
+  removeButton.addEventListener("click", () => {
+    entry.remove();
+    updateExperienceRemoveButtons();
+    updateExperiencePreview();
+    saveForm();
+  });
+}
+
+function updateExperienceRemoveButtons() {
+  document.querySelectorAll("[data-experience-entry]").forEach((entry, index) => {
+    entry.querySelector(".experience-remove").hidden = index === 0;
+  });
+}
+
+function createExperienceEntry(data = {}) {
+  const template = document.querySelector("[data-experience-entry]");
+  const entry = template.cloneNode(true);
+  entry.querySelectorAll("[id]").forEach(field => field.removeAttribute("id"));
+  entry.querySelector("[data-position]").value = data.position || "";
+  entry.querySelector("[data-company]").value = data.company || "";
+  entry.querySelector("[data-period]").value = data.period || "";
+  entry.querySelector("[data-description]").value = data.description || "";
+  entry.querySelector("[data-description]").placeholder = currentLang === "uz"
+    ? "Ish tajribangiz haqida qisqacha yozing"
+    : "Briefly describe your work experience";
+  entry.querySelector(".experience-remove").hidden = false;
+  bindExperienceEntry(entry);
+  return entry;
+}
+
+function restoreExperienceEntries(entries) {
+  if (!entries.length) return;
+  const experienceContainer = document.getElementById("experienceEntries");
+  [...experienceContainer.querySelectorAll("[data-experience-entry]")].forEach((entry, index) => {
+    if (index > 0) entry.remove();
+  });
+  const first = document.querySelector("[data-experience-entry]");
+  entries.forEach((data, index) => {
+    const entry = index === 0 ? first : createExperienceEntry(data);
+    if (index > 0) experienceContainer.appendChild(entry);
+    if (index === 0) {
+      entry.querySelector("[data-position]").value = data.position || "";
+      entry.querySelector("[data-company]").value = data.company || "";
+      entry.querySelector("[data-period]").value = data.period || "";
+      entry.querySelector("[data-description]").value = data.description || "";
+    }
+  });
+  updateExperienceRemoveButtons();
+  updateExperiencePreview();
+}
+
+document.querySelectorAll("[data-experience-entry]").forEach(bindExperienceEntry);
+updateExperienceRemoveButtons();
+
+document.getElementById("addExperienceBtn").addEventListener("click", () => {
+  experienceEntries.appendChild(createExperienceEntry());
+  updateExperienceRemoveButtons();
+  const entry = experienceEntries.lastElementChild;
+  entry.querySelector("[data-position]").focus();
+  updateExperiencePreview();
+  saveForm();
+});
+
 const jobPosition = document.getElementById("jobPosition");
 const targetCompany = document.getElementById("targetCompany");
 
@@ -589,13 +713,163 @@ renderQuestions();
 
 form.addEventListener("submit", event => {
   event.preventDefault();
-  const status = document.getElementById("planStatus");
-  status.dataset.visible = "true";
-  status.dataset.intent = "purchase";
-  status.textContent = translations[currentLang].purchasePrompt;
-  document.querySelector(".plan-card[data-plan-card='premium']").classList.add("purchase-highlight");
-  openPlans();
-  document.querySelector(".plan-select[data-plan='premium']").focus();
+  const name = fullName.value.trim();
+  if (!name) {
+    document.querySelector('[data-section="personal"]').classList.add("active");
+    document.querySelectorAll(".form-section").forEach(section => {
+      section.classList.toggle("active", section.dataset.section === "personal");
+    });
+    document.querySelector(".step").click();
+    fullName.focus();
+    fullName.reportValidity();
+    window.alert(currentLang === "uz"
+      ? "Avval ism va familiyangizni kiriting."
+      : "Please enter your full name first.");
+    return;
+  }
+
+  const generateButton = document.getElementById("generateBtn");
+  const selectedRole = jobPosition.options[jobPosition.selectedIndex].textContent;
+  generateButton.classList.add("loading");
+  setDirectText(generateButton, currentLang === "uz" ? "AI tayyorlamoqda..." : "Preparing with AI...");
+
+  const roleTemplatesUz = {
+    "Frontend dasturchi": {
+      skills: "JavaScript, React, HTML, CSS, Git",
+      extra: "Figma, REST API, Responsive design",
+      summary: "Zamonaviy va qulay veb-interfeyslar yaratishda tajribali frontend mutaxassisi.",
+      experience: "Komponentli arxitektura asosida tez va moslashuvchan interfeyslar yaratish. REST API bilan integratsiya va jamoa bilan loyihalarni ishlab chiqish.",
+      degree: "Kompyuter injeneriyasi",
+      school: "Axborot texnologiyalari universiteti"
+    },
+    "Backend dasturchi": {
+      skills: "Node.js, REST API, SQL, Git, Docker",
+      extra: "Ma’lumotlar bazasi, autentifikatsiya, mikroxizmatlar",
+      summary: "Ishonchli API, ma’lumotlar bazasi va server tomonli yechimlar ishlab chiqishda tajribali mutaxassis.",
+      experience: "REST API yaratish, ma’lumotlar bazasi strukturasini loyihalash va xavfsiz autentifikatsiya tizimlarini joriy qilish.",
+      degree: "Dasturiy injeneriya",
+      school: "Axborot texnologiyalari universiteti"
+    },
+    "Full-stack dasturchi": {
+      skills: "JavaScript, React, Node.js, SQL, Git",
+      extra: "REST API, Docker, Responsive design",
+      summary: "Frontend va backend texnologiyalari bo‘yicha to‘liq amaliy yechimlar ishlab chiqishga tajribali dasturchi.",
+      experience: "To‘liq loyihani frontenddan backendgacha ishlab chiqish, API integratsiyasi va deploy jarayonlarini amalga oshirish.",
+      degree: "Kompyuter injeneriyasi",
+      school: "Axborot texnologiyalari universiteti"
+    },
+    "UI/UX dizayner": {
+      skills: "Figma, UX tadqiqot, Prototip, Dizayn tizimi",
+      extra: "Foydalanuvchi testi, Wireframe, Adobe XD",
+      summary: "Foydalanuvchi ehtiyojini tadqiq qilish va intuitiv, zamonaviy mahsulot interfeyslarini yaratish bo‘yicha mutaxassis.",
+      experience: "Wireframe va interaktiv prototiplar tayyorlash, foydalanuvchi testi o‘tkazish va dizayn tizimini qo‘llash.",
+      degree: "Grafik dizayn",
+      school: "Dizayn va badiiy texnologiyalar universiteti"
+    },
+    "Product manager": {
+      skills: "Product Strategy, Agile, Roadmap, Analytics",
+      extra: "Jira, Foydalanuvchi tadqiqoti, Komanda boshqaruvi",
+      summary: "Mahsulot maqsadlarini aniq strategiya, jamoaviy hamkorlik va foydalanuvchi ehtiyojlari asosida amalga oshiruvchi mutaxassis.",
+      experience: "Mahsulot yo‘nalishini rejalashtirish, ustuvor vazifalarni belgilash va ishlab chiqarish jamoasi bilan mijozlar ehtiyojini boshqarish.",
+      degree: "Biznes boshqaruvi",
+      school: "Iqtisodiyot universiteti"
+    },
+    "Data analyst": {
+      skills: "SQL, Excel, Python, Tableau, Power BI",
+      extra: "Ma’lumotlarni tozalash, Dashboard, Statistik tahlil",
+      summary: "Ma’lumotlardan ishonchli qarorlar chiqarish va biznes ko‘rsatkichlarini tahlil qilish bo‘yicha tajribali mutaxassis.",
+      experience: "Ma’lumotlarni yig‘ish va tozalash, dashboard yaratish hamda trend va KPI tahlillari bo‘yicha hisobot tayyorlash.",
+      degree: "Amaliy statistika",
+      school: "Milliy universitet"
+    }
+  };
+
+  const roleTemplatesEn = {
+    "Frontend Developer": {
+      skills: "JavaScript, React, HTML, CSS, Git",
+      extra: "Figma, REST API, Responsive design",
+      summary: "Frontend specialist experienced in building modern, accessible, and responsive web interfaces.",
+      experience: "Built reusable component-based interfaces, integrated REST APIs, and collaborated with cross-functional teams.",
+      degree: "Computer Engineering",
+      school: "University of Information Technologies"
+    },
+    "Backend Developer": {
+      skills: "Node.js, REST API, SQL, Git, Docker",
+      extra: "Databases, Authentication, Microservices",
+      summary: "Developer experienced in reliable APIs, databases, and server-side application solutions.",
+      experience: "Designed REST APIs, modeled database structures, and implemented secure authentication workflows.",
+      degree: "Software Engineering",
+      school: "University of Information Technologies"
+    },
+    "Full-stack Developer": {
+      skills: "JavaScript, React, Node.js, SQL, Git",
+      extra: "REST API, Docker, Responsive design",
+      summary: "Developer experienced in delivering complete solutions across frontend and backend technologies.",
+      experience: "Developed complete products across frontend and backend, integrated APIs, and managed deployment workflows.",
+      degree: "Computer Engineering",
+      school: "University of Information Technologies"
+    },
+    "UI/UX Designer": {
+      skills: "Figma, UX Research, Prototyping, Design Systems",
+      extra: "Usability Testing, Wireframes, Adobe XD",
+      summary: "Designer skilled in user research and creating intuitive, modern product interfaces.",
+      experience: "Created wireframes and interactive prototypes, ran usability tests, and applied consistent design systems.",
+      degree: "Graphic Design",
+      school: "University of Design and Creative Technologies"
+    },
+    "Product Manager": {
+      skills: "Product Strategy, Agile, Roadmap, Analytics",
+      extra: "Jira, User Research, Team Leadership",
+      summary: "Product professional skilled at turning product goals into clear strategy and coordinated delivery.",
+      experience: "Planned product roadmaps, prioritized requirements, and coordinated engineering teams around customer needs.",
+      degree: "Business Administration",
+      school: "School of Economics"
+    },
+    "Data Analyst": {
+      skills: "SQL, Excel, Python, Tableau, Power BI",
+      extra: "Data Cleaning, Dashboards, Statistical Analysis",
+      summary: "Analyst experienced in turning data into reliable insights and actionable business decisions.",
+      experience: "Collected and cleaned data, built dashboards, and prepared KPI and trend reports for stakeholders.",
+      degree: "Applied Statistics",
+      school: "National University"
+    }
+  };
+
+  const templates = currentLang === "uz" ? roleTemplatesUz : roleTemplatesEn;
+  const uzFallback = roleTemplatesUz[selectedRole] || roleTemplatesUz["Frontend dasturchi"];
+  const enFallback = roleTemplatesEn[selectedRole] || roleTemplatesEn["Frontend Developer"];
+  const template = templates[selectedRole] || (currentLang === "uz" ? uzFallback : enFallback);
+
+  position.value = selectedRole;
+  document.getElementById("experiencePosition").value = selectedRole;
+  document.getElementById("experience").value = template.summary;
+  document.querySelector("[data-description]").value = template.experience;
+  document.getElementById("company").value = currentLang === "uz" ? "Texnologiya kompaniyasi" : "Technology Company";
+  document.getElementById("jobPeriod").value = currentLang === "uz" ? "2023 — Hozir" : "2023 — Present";
+  skills.value = template.skills;
+  document.getElementById("extraSkills").value = template.extra;
+  document.getElementById("degree").value = template.degree;
+  document.getElementById("school").value = template.school;
+  document.getElementById("targetCompany").value = currentLang === "uz" ? "Texnologiya kompaniyasi" : "Technology Company";
+  document.getElementById("jobNote").value = template.summary;
+  document.getElementById("coverTopic").value = currentLang === "uz"
+    ? `${selectedRole} lavozimiga ariza`
+    : `Application for ${selectedRole}`;
+  generateCoverLetter();
+
+  window.setTimeout(() => {
+    generateButton.classList.remove("loading");
+    setDirectText(generateButton, translations[currentLang].generateResume);
+    updatePreview();
+    updateExperiencePreview();
+    renderQuestions();
+    saveForm();
+    const previewPanel = document.querySelector(".preview-panel");
+    previewPanel.animate(
+      [{ boxShadow: "inset 0 0 0 3px rgba(167,124,50,.55)" }, { boxShadow: "inset 0 0 0 0 rgba(167,124,50,0)" }],
+      { duration: 850 }
+    );
+  }, 700);
 });
 
 document.querySelectorAll(".lang").forEach(button => {
@@ -615,6 +889,10 @@ document.getElementById("resetBtn").addEventListener("click", () => {
   localStorage.removeItem("resumeDraft");
   localStorage.removeItem("resumeProfilePhoto");
   profilePhoto = "";
+  document.querySelectorAll("[data-experience-entry]").forEach((entry, index) => {
+    if (index > 0) entry.remove();
+  });
+  updateExperienceRemoveButtons();
   translateTemplateFields();
   updatePreview();
   updateExperiencePreview();
@@ -625,8 +903,12 @@ const loginModal = document.getElementById("loginModal");
 const loginForm = document.getElementById("loginForm");
 const signedInView = document.getElementById("signedInView");
 const accountBtn = document.getElementById("accountBtn");
+const homeAccountBtn = document.getElementById("homeAccountBtn");
+const loginEmail = document.getElementById("loginEmail");
+const loginPassword = document.getElementById("loginPassword");
 const planButtons = document.querySelectorAll(".plan-select");
 const validPlans = ["normal", "standard", "premium"];
+let pendingResume = false;
 
 function openPlans() {
   proModal.classList.add("open");
@@ -653,9 +935,36 @@ function updateAccount() {
   const email = localStorage.getItem("resumeDemoUser");
   accountBtn.textContent = email ? t.account : t.login;
   accountBtn.title = email || t.loginTitle;
+  homeAccountBtn.textContent = email ? t.account : t.login;
+  homeAccountBtn.title = email || t.loginTitle;
   loginForm.hidden = Boolean(email);
   signedInView.hidden = !email;
   document.getElementById("signedInEmail").textContent = email || "";
+}
+
+function openLogin() {
+  updateAccount();
+  loginModal.classList.add("open");
+  loginModal.setAttribute("aria-hidden", "false");
+  if (!localStorage.getItem("resumeDemoUser")) {
+    window.requestAnimationFrame(() => loginEmail.focus());
+  }
+}
+
+function closeLogin() {
+  loginModal.classList.remove("open");
+  loginModal.setAttribute("aria-hidden", "true");
+  pendingResume = false;
+}
+
+function openResume() {
+  if (localStorage.getItem("resumeDemoUser")) {
+    pendingResume = false;
+    window.location.hash = "builder";
+  } else {
+    pendingResume = true;
+    openLogin();
+  }
 }
 
 document.getElementById("proCard").addEventListener("click", openPlans);
@@ -676,27 +985,39 @@ planButtons.forEach(button => {
 });
 
 accountBtn.addEventListener("click", () => {
-  updateAccount();
-  loginModal.classList.add("open");
+  pendingResume = false;
+  openLogin();
 });
-document.getElementById("loginModalClose").addEventListener("click", () => loginModal.classList.remove("open"));
+document.getElementById("loginModalClose").addEventListener("click", closeLogin);
 loginModal.addEventListener("click", event => {
-  if (event.target === loginModal) loginModal.classList.remove("open");
+  if (event.target === loginModal) closeLogin();
 });
 loginForm.addEventListener("submit", event => {
   event.preventDefault();
-  localStorage.setItem("resumeDemoUser", document.getElementById("loginEmail").value.trim());
-  document.getElementById("loginPassword").value = "";
+  if (!loginForm.reportValidity()) return;
+  if (loginPassword.value.length < 4) {
+    loginPassword.setCustomValidity(translations[currentLang].loginPasswordError);
+    loginPassword.reportValidity();
+    loginPassword.setCustomValidity("");
+    return;
+  }
+  localStorage.setItem("resumeDemoUser", loginEmail.value.trim());
+  loginPassword.value = "";
   updateAccount();
+  const shouldOpenResume = pendingResume;
+  closeLogin();
+  if (shouldOpenResume) window.location.hash = "builder";
 });
 document.getElementById("logoutBtn").addEventListener("click", () => {
   localStorage.removeItem("resumeDemoUser");
+  loginEmail.value = "";
+  loginPassword.value = "";
   updateAccount();
 });
 document.addEventListener("keydown", event => {
   if (event.key === "Escape") {
     closePlans();
-    loginModal.classList.remove("open");
+    closeLogin();
   }
 });
 updateAccount();
@@ -725,6 +1046,13 @@ document.querySelectorAll(".lang").forEach(button => {
 applyLanguage();
 
 function updateSitePage() {
+  if (window.location.hash === "#builder" && !localStorage.getItem("resumeDemoUser")) {
+    window.location.hash = "home";
+    pendingResume = true;
+    openLogin();
+    return;
+  }
+
   const isResumePage = window.location.hash === "#builder";
   const wasResumePage = document.body.classList.contains("resume-page");
   document.body.classList.toggle("resume-page", isResumePage);
@@ -737,13 +1065,140 @@ function updateSitePage() {
 }
 
 document.querySelectorAll("[data-open-resume]").forEach(button => {
-  button.addEventListener("click", () => {
-    window.location.hash = "builder";
+  button.addEventListener("click", openResume);
+});
+document.querySelectorAll('a[href="#builder"]').forEach(link => {
+  link.addEventListener("click", event => {
+    event.preventDefault();
+    openResume();
   });
 });
 document.getElementById("homeAccountBtn").addEventListener("click", () => {
-  updateAccount();
-  loginModal.classList.add("open");
+  pendingResume = false;
+  openLogin();
+});
+document.getElementById("backHomeBtn").addEventListener("click", event => {
+  event.preventDefault();
+  closePlans();
+  closeLogin();
+  window.location.hash = "home";
+  window.scrollTo(0, 0);
 });
 window.addEventListener("hashchange", updateSitePage);
 updateSitePage();
+
+const aiLauncher = document.getElementById("aiLauncher");
+const aiChat = document.getElementById("aiChat");
+const aiClose = document.getElementById("aiClose");
+const aiForm = document.getElementById("aiForm");
+const aiInput = document.getElementById("aiInput");
+const aiMessages = document.getElementById("aiMessages");
+
+function setAiOpen(open) {
+  aiChat.classList.toggle("open", open);
+  aiChat.setAttribute("aria-hidden", String(!open));
+  aiLauncher.setAttribute("aria-expanded", String(open));
+  if (open) {
+    aiInput.focus();
+    aiMessages.scrollTop = aiMessages.scrollHeight;
+  }
+}
+
+aiLauncher.addEventListener("click", () => setAiOpen(!aiChat.classList.contains("open")));
+aiClose.addEventListener("click", () => setAiOpen(false));
+
+function appendAiMessage(text, sender = "bot") {
+  const message = document.createElement("div");
+  message.className = `ai-message ${sender}`;
+  const paragraph = document.createElement("p");
+  paragraph.textContent = text;
+  message.appendChild(paragraph);
+  aiMessages.appendChild(message);
+  aiMessages.scrollTop = aiMessages.scrollHeight;
+  return message;
+}
+
+function aiResponse(message) {
+  const query = message.toLowerCase();
+  const uz = true;
+  const name = fullName?.value.trim();
+  const role = position?.value.trim() || jobPosition?.options[jobPosition.selectedIndex]?.textContent;
+  const skillText = skills?.value.trim();
+
+  if (/(salom|hello|hi|salam)/.test(query)) {
+    return uz
+      ? "Salom! Rezyume bo‘limlarini to‘ldirish, kuchli so‘zlardan foydalanish yoki suhbatga tayyorlanishda yordam bera olaman."
+      : "Hello! I can help you complete your resume, improve wording, or prepare for an interview.";
+  }
+  if (/(tekshir|check|review|shikoy)/.test(query)) {
+    const missing = [];
+    if (!name) missing.push(uz ? "ism va familiya" : "full name");
+    if (!role) missing.push(uz ? "lavozim" : "job title");
+    if (!skillText) missing.push(uz ? "ko‘nikmalar" : "skills");
+    if (!experience?.value.trim()) missing.push(uz ? "tajriba tavsifi" : "experience description");
+    return missing.length
+      ? (uz
+        ? `Hozirgi rezyumeda e’tibor qilingan bo‘limlar: ${missing.join(", ")}. Ularni to‘ldirish bilan rezyume aniqroq bo‘ladi.`
+        : `The following fields need attention: ${missing.join(", ")}. Completing them will make your resume clearer.`)
+      : (uz
+        ? "Asosiy bo‘limlar to‘ldirilgan. Endi tajriba tavsifiga natija sonlar yoki natijaga yo‘naltirilgan fe’l qo‘shing, masalan: “10% tezlikka oshirish”."
+        : "The main sections are complete. Improve the experience description with measurable results, for example: “Improved performance by 10%”.");
+  }
+  if (/(motivation|motivatsion|cover|xat)/.test(query)) {
+    if (uz) {
+      return `Motivatsion xat uchun “Motivatsion xat” bo‘limini oching va mavzuni kiriting. Kuchli struktura:\n1. Kimligingiz\n2. ${role || "Lavozim"}ga nima sababdan mos ekaningiz\n3. Kompaniyaga qo‘shadigan qiymatingiz`;
+    }
+    return `Open the Cover Letter section and enter a subject. Use this structure:\n1. Who you are\n2. Why you fit the ${role || "target role"}\n3. The value you bring to the company`;
+  }
+  if (/(intervy|interview|suhbat|savol)/.test(query)) {
+    const questions = uz
+      ? "Suhbatga tayyorlanish uchun “Suhbat savollari” bo‘limidan 5 ta savolni ko‘ring. Javoblarni STAR usuli bilan tuzing: Vaziyat, Vazifa, Harakat, Natija."
+      : "Open Interview Questions for 5 role-specific prompts. Use the STAR method for answers: Situation, Task, Action, Result.";
+    return questions;
+  }
+  if (/(ko‘nik|skill|texnolog)/.test(query)) {
+    return skillText
+      ? (uz
+        ? `Sizning ko‘nikmalaringiz: ${skillText}. Ularni lavozimga mosroq tartibda yozing; eng kuchli 3–5 ko‘nikmani birinchi bo‘lib qo‘ying.`
+        : `Your skills include: ${skillText}. Put the strongest 3–5 skills most relevant to the role first.`)
+      : (uz
+        ? "Ko‘nikmalar maydoniga texnologiya, vosita va kuchli soft skillarni vergul bilan kiriting."
+        : "Add relevant technologies, tools, and strong soft skills separated by commas.");
+  }
+  if (/(tajriba|experience|ishga)/.test(query)) {
+    return uz
+      ? "Har bir tajribani “amal + natija” shaklida yozing. Masalan: “React komponentlarini optimallashtirdim — sahifa yuklanishi 20% tezlashdi.”"
+      : "Write each experience as “action + result”. Example: “Optimized React components, reducing page load time by 20%.”";
+  }
+  if (/(qanday|how|yordam|help|sayt)/.test(query)) {
+    return uz
+      ? "Birinchi “Shaxsiy ma’lumotlar” bo‘limini to‘ldiring, keyin tajriba, ko‘nikmalar va ta’limni kiriting. Natija o‘ng tomondagi oldindan ko‘rishda darhol yangilanadi."
+      : "Start with Personal information, then complete Experience, Skills, and Education. The preview on the right updates instantly.";
+  }
+  return uz
+    ? "Savolingizni rezyume bo‘limlari, ko‘nikmalar, tajriba, motivatsion xat yoki suhbatga tayyorlanish bo‘yicha aniqlashtiring."
+    : "Please clarify whether your question concerns resume sections, skills, experience, cover letters, or interview preparation.";
+}
+
+function sendAiPrompt(prompt) {
+  const text = prompt.trim();
+  if (!text) return;
+  appendAiMessage(text, "user");
+  aiInput.value = "";
+
+  const typing = appendAiMessage("•••", "bot");
+  typing.classList.add("typing");
+  window.setTimeout(() => {
+    typing.classList.remove("typing");
+    typing.querySelector("p").textContent = aiResponse(text);
+  }, 650);
+}
+
+aiForm.addEventListener("submit", event => {
+  event.preventDefault();
+  sendAiPrompt(aiInput.value);
+});
+
+document.querySelectorAll("[data-ai-prompt]").forEach(button => {
+  button.addEventListener("click", () => sendAiPrompt(button.dataset.aiPrompt));
+});

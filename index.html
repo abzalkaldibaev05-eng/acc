@@ -191,7 +191,7 @@
           <p class="topbar-subtitle">Professional CV’ingizni bir necha daqiqada tayyorlang</p>
         </div>
         <div class="top-actions">
-          <a class="back-home" href="#home">← Bosh sahifa</a>
+          <a class="back-home" id="backHomeBtn" href="#home">← Bosh sahifa</a>
           <button class="header-action" id="plansBtn" type="button">Tariflar</button>
           <button class="header-action" id="accountBtn" type="button">Kirish</button>
           <span class="save-status" id="saveStatus">
@@ -252,20 +252,26 @@
             </div>
 
             <div class="form-section" data-section="experience">
-              <label>Lavozim
-                <input id="experiencePosition" type="text" value="Frontend dasturchi">
-              </label>
-              <div class="field-row">
-                <label>Kompaniya
-                  <input id="company" type="text" value="Texnologiya kompaniyasi">
-                </label>
-                <label>Ish davri
-                  <input id="jobPeriod" type="text" value="2023 — Hozir">
-                </label>
+              <div id="experienceEntries" class="experience-entries">
+                <article class="experience-entry" data-experience-entry>
+                  <label>Lavozim
+                    <input id="experiencePosition" data-position type="text" value="Frontend dasturchi">
+                  </label>
+                  <div class="field-row">
+                    <label>Kompaniya
+                      <input id="company" data-company type="text" value="Texnologiya kompaniyasi">
+                    </label>
+                    <label>Ish davri
+                      <input id="jobPeriod" data-period type="text" value="2023 — Hozir">
+                    </label>
+                  </div>
+                  <label>Tajriba tavsifi
+                    <textarea id="experience" data-description rows="5" placeholder="Ish tajribangiz haqida qisqacha yozing">3 yillik tajribaga ega frontend dasturchi. Zamonaviy, tez va qulay veb-interfeyslar yaratish va jamoa bilan ishlash tajribasiga ega.</textarea>
+                  </label>
+                  <button class="experience-remove" type="button" hidden>Olib tashlash</button>
+                </article>
               </div>
-              <label>Tajriba tavsifi
-                <textarea id="experience" rows="5" placeholder="Ish tajribangiz haqida qisqacha yozing">3 yillik tajribaga ega frontend dasturchi. Zamonaviy, tez va qulay veb-interfeyslar yaratish va jamoa bilan ishlash tajribasiga ega.</textarea>
-              </label>
+              <button class="secondary-button light" id="addExperienceBtn" type="button">+ Ish joyi qo‘shish</button>
             </div>
 
             <div class="form-section" data-section="skills">
@@ -396,15 +402,16 @@
                   </section>
                   <section>
                     <h3>Tajriba</h3>
-                    <div class="timeline">
-                      <div class="timeline-dot"></div>
-                      <div class="timeline-content">
-                        <div class="job-title"><b id="previewJob">Frontend dasturchi</b><span>2023 — Hozir</span></div>
-                        <p class="company">Texnologiya kompaniyasi</p>
-                        <ul>
-                          <li>Foydalanuvchi uchun qulay veb-interfeyslar yaratish</li>
-                          <li>Komanda bilan birgalikda loyihalarni ishlab chiqish</li>
-                        </ul>
+                    <div class="timeline" id="previewExperience">
+                      <div class="timeline-entry">
+                        <div class="timeline-content">
+                          <div class="job-title"><b>Frontend dasturchi</b><span>2023 — Hozir</span></div>
+                          <p class="company">Texnologiya kompaniyasi</p>
+                          <ul>
+                            <li>Foydalanuvchi uchun qulay veb-interfeyslar yaratish</li>
+                            <li>Komanda bilan birgalikda loyihalarni ishlab chiqish</li>
+                          </ul>
+                        </div>
                       </div>
                     </div>
                   </section>
@@ -454,7 +461,7 @@
       <p class="plan-status" id="planStatus" aria-live="polite"></p>
     </div>
   </div>
-  <div class="pro-modal" id="loginModal" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
+  <div class="pro-modal" id="loginModal" role="dialog" aria-modal="true" aria-labelledby="loginTitle" aria-hidden="true">
     <div class="pro-modal-card login-modal-card">
       <button class="modal-close" id="loginModalClose" type="button" aria-label="Yopish">×</button>
       <div class="modal-badge">AI</div>
@@ -465,7 +472,7 @@
           <input id="loginEmail" type="email" autocomplete="email" required placeholder="name@example.com">
         </label>
         <label>Parol
-          <input id="loginPassword" type="password" autocomplete="current-password" required>
+          <input id="loginPassword" type="password" autocomplete="current-password" required minlength="4">
         </label>
         <button class="modal-button" type="submit">Demo hisobga kirish</button>
       </form>
@@ -474,6 +481,36 @@
         <button class="modal-button" id="logoutBtn" type="button">Chiqish</button>
       </div>
     </div>
+  </div>
+  <div class="ai-assistant" id="aiAssistant">
+    <button class="ai-launcher" id="aiLauncher" type="button" aria-label="AI yordamchini ochish" aria-expanded="false">
+      <span class="ai-launcher-mark" aria-hidden="true">✦</span>
+      <span class="ai-launcher-text"><b>AI yordamchi</b><small>Rezyumeni yaxshilang</small></span>
+    </button>
+    <section class="ai-chat" id="aiChat" aria-label="AI rezyume yordamchisi" aria-hidden="true">
+      <header class="ai-chat-header">
+        <div class="ai-avatar">AI</div>
+        <div>
+          <b id="aiChatTitle">ResumeAI yordamchi</b>
+          <span><i></i> <span id="aiStatus">Onlayn</span></span>
+        </div>
+        <button class="ai-close" id="aiClose" type="button" aria-label="Yopish">×</button>
+      </header>
+      <div class="ai-messages" id="aiMessages" aria-live="polite">
+        <div class="ai-message bot">
+          <p>Salom! Men rezyumeni to‘ldirish, motivatsion xat va suhbatga tayyorlanishda yordam beraman.</p>
+        </div>
+      </div>
+      <div class="ai-quick-actions" id="aiQuickActions">
+        <button type="button" data-ai-prompt="Rezyumeimni tekshir">Rezyumeni tekshir</button>
+        <button type="button" data-ai-prompt="Motivatsion xatni yaxshila">Motivatsion xat</button>
+        <button type="button" data-ai-prompt="Intervyuga tayyorla">Intervyu savollari</button>
+      </div>
+      <form class="ai-input-row" id="aiForm">
+        <input id="aiInput" type="text" autocomplete="off" aria-label="Xabar yozing" placeholder="Savolingizni yozing...">
+        <button type="submit" aria-label="Yuborish">↑</button>
+      </form>
+    </section>
   </div>
   <script src="script.js"></script>
 </body>
