@@ -412,7 +412,7 @@ function applyLanguage() {
 
 function updatePreview() {
   const t = translations[currentLang];
-  const name = fullName.value.trim() || (currentLang === "uz" ? "Ism Familiya" : "First Last");
+  const name = fullName.value.trim() || (currentLang === "uz" ? "Ismingiz Familiyangiz" : "First and Last Name");
   document.getElementById("previewName").textContent = name;
   document.getElementById("previewPosition").textContent = position.value.trim() || t.fields.position[0];
   document.getElementById("previewPhone").textContent = phone.value.trim() || "-";
@@ -421,7 +421,7 @@ function updatePreview() {
   document.getElementById("previewSummary").textContent = experience.value.trim() || (currentLang === "uz" ? "Kasbiy tajriba haqida ma’lumot kiriting." : "Enter your professional experience.");
 
   const words = name.trim().split(/\s+/).filter(Boolean);
-  document.getElementById("avatarInitials").textContent = words.length ? words.map(word => word[0]).slice(0, 2).join("").toUpperCase() : "AR";
+  document.getElementById("avatarInitials").textContent = words.length ? words.map(word => word[0]).slice(0, 2).join("").toUpperCase() : "IF";
   const avatarImage = document.getElementById("avatarImage");
   avatarImage.hidden = !profilePhoto;
   if (profilePhoto) avatarImage.src = profilePhoto;
@@ -711,27 +711,16 @@ document.getElementById("generateQuestionsBtn").addEventListener("click", () => 
 });
 renderQuestions();
 
-form.addEventListener("submit", event => {
-  event.preventDefault();
-  const name = fullName.value.trim();
-  if (!name) {
-    document.querySelector('[data-section="personal"]').classList.add("active");
-    document.querySelectorAll(".form-section").forEach(section => {
-      section.classList.toggle("active", section.dataset.section === "personal");
-    });
-    document.querySelector(".step").click();
-    fullName.focus();
-    fullName.reportValidity();
-    window.alert(currentLang === "uz"
-      ? "Avval ism va familiyangizni kiriting."
-      : "Please enter your full name first.");
-    return;
-  }
-
+function generateResume() {
   const generateButton = document.getElementById("generateBtn");
-  const selectedRole = jobPosition.options[jobPosition.selectedIndex].textContent;
+  const generateStatus = document.getElementById("generateStatus");
+  if (generateButton.disabled) return;
+  const selectedRole = jobPosition.options[jobPosition.selectedIndex]?.textContent
+    || (currentLang === "uz" ? "Frontend dasturchi" : "Frontend Developer");
+  generateButton.disabled = true;
   generateButton.classList.add("loading");
   setDirectText(generateButton, currentLang === "uz" ? "AI tayyorlamoqda..." : "Preparing with AI...");
+  generateStatus.textContent = "";
 
   const roleTemplatesUz = {
     "Frontend dasturchi": {
@@ -856,20 +845,42 @@ form.addEventListener("submit", event => {
     ? `${selectedRole} lavozimiga ariza`
     : `Application for ${selectedRole}`;
   generateCoverLetter();
+  updatePreview();
+  updateExperiencePreview();
+  renderQuestions();
+  saveForm();
 
   window.setTimeout(() => {
     generateButton.classList.remove("loading");
+    generateButton.disabled = false;
     setDirectText(generateButton, translations[currentLang].generateResume);
+    generateStatus.textContent = currentLang === "uz"
+      ? "Rezyume tayyor! Natija ko‘rinish oynasida yangilandi."
+      : "Your resume is ready! The preview has been updated.";
     updatePreview();
     updateExperiencePreview();
     renderQuestions();
     saveForm();
     const previewPanel = document.querySelector(".preview-panel");
-    previewPanel.animate(
-      [{ boxShadow: "inset 0 0 0 3px rgba(167,124,50,.55)" }, { boxShadow: "inset 0 0 0 0 rgba(167,124,50,0)" }],
-      { duration: 850 }
-    );
-  }, 700);
+    if (typeof previewPanel.animate === "function") {
+      previewPanel.animate(
+        [{ boxShadow: "inset 0 0 0 3px rgba(167,124,50,.55)" }, { boxShadow: "inset 0 0 0 0 rgba(167,124,50,0)" }],
+        { duration: 850 }
+      );
+    }
+    if (window.matchMedia("(max-width: 900px)").matches) {
+      document.querySelector(".preview-panel").scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, 250);
+}
+
+form.addEventListener("submit", event => {
+  event.preventDefault();
+  generateResume();
+});
+
+document.getElementById("generateBtn").addEventListener("click", () => {
+  generateResume();
 });
 
 document.querySelectorAll(".lang").forEach(button => {
